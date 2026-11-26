@@ -107,20 +107,22 @@ export function CardComments({ api, path, version }: { api: typeof request; path
   return (
     <section className="comments" aria-labelledby="comments-title">
       <h3 id="comments-title">Kommentare</h3>
-      {loadError && <div className="stack">
-        <p className="error" role="alert">{loadError}</p>
-        <button className="button" onClick={() => setReload((count) => count + 1)}>Erneut laden</button>
-      </div>}
-      {!loadError && comments === null && <small role="status">Kommentare werden geladen …</small>}
-      {comments?.length === 0 && <small>Noch keine Kommentare.</small>}
-      {!!comments?.length && <ul className="comment-list">
-        {comments.map((comment) => <li key={comment.id}>
-          <div className="comment-meta"><strong>{comment.author_email}</strong>
-            <time dateTime={comment.created_at}>{dateFormat.format(new Date(comment.created_at))}</time></div>
-          {comment.body && <p>{comment.body}</p>}
-          {comment.has_photo && <Photo path={`${path}/${comment.id}/photo`} api={api} />}
-        </li>)}
-      </ul>}
+      <div className="comment-history" tabIndex={0} aria-label="Bisherige Kommentare">
+        {loadError && <div className="stack">
+          <p className="error" role="alert">{loadError}</p>
+          <button className="button" onClick={() => setReload((count) => count + 1)}>Erneut laden</button>
+        </div>}
+        {!loadError && comments === null && <small role="status">Kommentare werden geladen …</small>}
+        {comments?.length === 0 && <small>Noch keine Kommentare.</small>}
+        {!!comments?.length && <ul className="comment-list">
+          {comments.map((comment) => <li key={comment.id}>
+            <div className="comment-meta"><strong>{comment.author_email}</strong>
+              <time dateTime={comment.created_at}>{dateFormat.format(new Date(comment.created_at))}</time></div>
+            {comment.body && <p>{comment.body}</p>}
+            {comment.has_photo && <Photo path={`${path}/${comment.id}/photo`} api={api} />}
+          </li>)}
+        </ul>}
+      </div>
       <form className="stack comment-form" onSubmit={submit}>
         <label>Kommentar<textarea rows={3} value={body} maxLength={2000} disabled={busy}
           onChange={(event) => setBody(event.target.value)} /></label>

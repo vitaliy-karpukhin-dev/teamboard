@@ -50,6 +50,7 @@ export function CardDetails({ boardId, card, columnTitle, api, version, close, e
   boardId: number; card: Card; columnTitle?: string; api: typeof request; version: number;
   close: () => void; edit: () => void;
 }) {
+  const [pane, setPane] = useState<"details" | "comments">("details");
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -64,17 +65,23 @@ export function CardDetails({ boardId, card, columnTitle, api, version, close, e
         {columnTitle && <p className="card-detail-column">{columnTitle}</p>}
         <h2 id="card-detail-title" ref={heading} tabIndex={-1}>{card.title}</h2>
       </div>
-      <button className="icon-button" aria-label="Karte schließen" onClick={close}>×</button>
-    </header>
-    <div className="card-detail-body">
       <div className="card-detail-actions">
         <button className="button" onClick={edit}>Bearbeiten</button>
+        <button className="icon-button" aria-label="Karte schließen" onClick={close}>×</button>
       </div>
-      {card.description.trim() && <section className="card-description" aria-labelledby="card-description-title">
-        <h3 id="card-description-title">Beschreibung</h3>
-        <p>{card.description}</p>
-      </section>}
-      <SubcardList boardId={boardId} cardId={card.id} api={api} version={version} />
+    </header>
+    <div className="card-detail-switch view-picker" role="group" aria-label="Kartenansicht">
+      <button aria-pressed={pane === "details"} onClick={() => setPane("details")}>Details</button>
+      <button aria-pressed={pane === "comments"} onClick={() => setPane("comments")}>Kommentare</button>
+    </div>
+    <div className="card-detail-body" data-pane={pane}>
+      <div className="card-detail-info">
+        {card.description.trim() && <section className="card-description" aria-labelledby="card-description-title">
+          <h3 id="card-description-title">Beschreibung</h3>
+          <p>{card.description}</p>
+        </section>}
+        <SubcardList boardId={boardId} cardId={card.id} api={api} version={version} />
+      </div>
       <CardComments path={`/boards/${boardId}/cards/${card.id}/comments`} api={api} version={version} />
     </div>
   </dialog>;
