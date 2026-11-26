@@ -13,9 +13,10 @@ const photoTypes = ["image/jpeg", "image/png", "image/webp"];
 const photoLimit = 5 * 1024 * 1024;
 const dateFormat = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short" });
 
-export function Photo({ path, api, alt = "Foto zum Kommentar", className = "comment-photo" }: {
-  path: string; api: typeof request; alt?: string; className?: string;
+export function Photo({ path, api, alt = "Foto zum Kommentar", className = "comment-photo", expandable = false }: {
+  path: string; api: typeof request; alt?: string; className?: string; expandable?: boolean;
 }) {
+  const lightbox = useRef<HTMLDialogElement>(null);
   const [source, setSource] = useState("");
   const [error, setError] = useState("");
 
@@ -36,7 +37,23 @@ export function Photo({ path, api, alt = "Foto zum Kommentar", className = "comm
   }, [api, path]);
 
   if (error) return <small role="status">{error}</small>;
-  return source ? <img className={className} src={source} alt={alt} /> : null;
+  if (!source) return null;
+  if (!expandable) return <img className={className} src={source} alt={alt} />;
+
+  return <>
+    <button type="button" className="comment-photo-button" aria-label="Foto vergrößern"
+      onClick={() => lightbox.current?.showModal()}>
+      <img src={source} alt={alt} />
+    </button>
+    <dialog ref={lightbox} className="comment-photo-lightbox" aria-label="Foto zum Kommentar"
+      onCancel={(event) => {
+        event.stopPropagation();
+      }}>
+      <button type="button" className="icon-button" aria-label="Foto schließen" autoFocus
+        onClick={() => lightbox.current?.close()}>×</button>
+      <img src={source} alt={alt} />
+    </dialog>
+  </>;
 }
 
 export function CardComments({ api, path, version }: { api: typeof request; path: string; version: number }) {
@@ -118,8 +135,8 @@ export function CardComments({ api, path, version }: { api: typeof request; path
           {comments.map((comment) => <li key={comment.id}>
             <div className="comment-meta"><strong>{comment.author_email}</strong>
               <time dateTime={comment.created_at}>{dateFormat.format(new Date(comment.created_at))}</time></div>
+            {comment.has_photo && <Photo path={`${path}/${comment.id}/photo`} api={api} expandable />}
             {comment.body && <p>{comment.body}</p>}
-            {comment.has_photo && <Photo path={`${path}/${comment.id}/photo`} api={api} />}
           </li>)}
         </ul>}
       </div>
