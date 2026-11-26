@@ -1,3 +1,12 @@
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 
-export default defineConfig({});
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, ".", "API_PROXY_");
+  const proxy = {
+    "/api/": {
+      target: env.API_PROXY_TARGET || "http://127.0.0.1:8000",
+      rewrite: (path: string) => path.slice(4),
+    },
+  };
+  return { server: { proxy }, preview: { proxy } };
+});
