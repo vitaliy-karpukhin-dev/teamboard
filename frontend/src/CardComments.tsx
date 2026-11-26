@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from "react";
 import { errorMessage, request } from "./api";
 import { PhotoUpload } from "./PhotoUpload";
 
@@ -11,6 +11,10 @@ type Comment = {
 };
 
 const dateFormat = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short" });
+
+function compactBlankLines(text: string) {
+  return text.replace(/\r\n?/g, "\n").replace(/\n(?:(?:[^\S\n]|\u200B)*\n){2,}/g, "\n\n");
+}
 
 export function Photo({ path, api, alt = "Foto zum Kommentar", className, expandable = false }: {
   path: string; api: typeof request; alt?: string; className?: string; expandable?: boolean;
@@ -88,11 +92,23 @@ export function CardComments({ api, path, version }: { api: typeof request; path
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
+  function pasteComment(event: ClipboardEvent<HTMLTextAreaElement>) {
+    const original = event.clipboardData.getData("text/plain");
+    const compact = compactBlankLines(original);
+    if (compact === original) return;
+
+    event.preventDefault();
+    const field = event.currentTarget;
+    const available = field.maxLength - field.value.length + field.selectionEnd - field.selectionStart;
+    field.setRangeText(compact.slice(0, Math.max(0, available)), field.selectionStart, field.selectionEnd, "end");
+    setBody(field.value);
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || (!body.trim() && !file)) return;
     const data = new FormData();
-    data.append("body", body.trim());
+    data.append("body", compactBlankLines(body).trim());
     if (file) data.append("photo", file);
     setBusy(true);
     setFormError("");
@@ -124,13 +140,13 @@ export function CardComments({ api, path, version }: { api: typeof request; path
             <div className="comment-meta"><strong>{comment.author_email}</strong>
               <time dateTime={comment.created_at}>{dateFormat.format(new Date(comment.created_at))}</time></div>
             {comment.has_photo && <Photo path={`${path}/${comment.id}/photo`} api={api} expandable />}
-            {comment.body && <p>{comment.body}</p>}
+            {comment.body && <p>{compactBlankLines(comment.body)}</p>}
           </li>)}
         </ul>}
       </div>
       <form className="stack comment-form" onSubmit={submit}>
         <label>Kommentar<textarea rows={3} value={body} maxLength={2000} disabled={busy}
-          onChange={(event) => setBody(event.target.value)} /></label>
+          onPaste={pasteComment} onChange={(event) => setBody(event.target.value)} /></label>
         <PhotoUpload inputRef={fileInput} file={file} disabled={busy} onChange={(next, error) => {
           setFile(next);
           setFormError(error);
