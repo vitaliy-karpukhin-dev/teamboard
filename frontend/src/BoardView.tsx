@@ -6,7 +6,6 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Form
 import { ApiError, errorMessage, request } from "./api";
 import { CardDetails } from "./CardDetails";
 import { SubcardPage, type SubcardRoute } from "./SubcardPage";
-import { CardComments } from "./CardComments";
 import { BoardMembers } from "./BoardMembers";
 import { useBoardEvents } from "./useBoardEvents";
 import type { Board, Card, Column, Member } from "./types";
@@ -65,7 +64,10 @@ function BoardCard({ card, busy, edit }: { card: Card; busy: boolean; edit: () =
   );
 }
 
-function Lane({ column, cards, busy, open }: { column: Column; cards: Card[]; busy: boolean; open: (editor: Editor) => void }) {
+function Lane({ column, cards, busy, open, viewCard }: {
+  column: Column; cards: Card[]; busy: boolean; open: (editor: Editor) => void;
+  viewCard: (id: number) => void;
+}) {
   const id = `column-${column.id}`;
   const data: DragData = { kind: "column", column };
   const drag = useDraggable({ id, data, disabled: busy });
@@ -85,7 +87,7 @@ function Lane({ column, cards, busy, open }: { column: Column; cards: Card[]; bu
         </header>
         <div className="task-list">
           {cards.map((card) => <BoardCard key={card.id} card={card} busy={busy}
-            edit={() => open({ kind: "card", columnId: column.id, card })} />)}
+            edit={() => viewCard(card.id)} />)}
         </div>
         <button className="add-card" disabled={busy} onClick={() => open({ kind: "card", columnId: column.id })}>
           <span aria-hidden="true">+</span> Karte hinzufügen
@@ -95,30 +97,27 @@ function Lane({ column, cards, busy, open }: { column: Column; cards: Card[]; bu
   );
 }
 
-function EditorDialog({ title, error, busy, close, submit, children, details, comments }: {
+function EditorDialog({ title, error, busy, close, submit, children }: {
   title: string; error: string; busy: boolean; close: () => void;
-  submit: (event: FormEvent<HTMLFormElement>) => void; children: ReactNode; details?: ReactNode; comments?: ReactNode;
+  submit: (event: FormEvent<HTMLFormElement>) => void; children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { dialog.current?.showModal(); }, []);
   return (
-    <dialog ref={dialog} className={comments ? "editor editor-with-comments" : "editor"} aria-labelledby="editor-title"
+    <dialog ref={dialog} className="editor" aria-labelledby="editor-title"
       onCancel={(event) => { event.preventDefault(); if (!busy) close(); }}>
       <h2 id="editor-title">{title}</h2>
-      {details}
       <form className="stack" onSubmit={submit}>
         {error && <p className="error" role="alert">{error}</p>}
         {children}
       </form>
-      {comments}
     </dialog>
   );
 }
 
-function EditorForm({ editor, board, columns, cards, error, busy, close, open, save, api, commentVersion }: {
+function EditorForm({ editor, board, columns, cards, error, busy, close, open, save }: {
   editor: Editor; board: Board; columns: Column[]; cards: Card[]; error: string; busy: boolean;
   close: () => void; open: (editor: Editor) => void;
-  api: typeof request; commentVersion: number;
   save: (path: string, method: string, body?: object) => Promise<boolean>;
 }) {
   const [columnId, setColumnId] = useState(editor.kind === "card" ? editor.columnId : null);
@@ -159,12 +158,7 @@ function EditorForm({ editor, board, columns, cards, error, busy, close, open, s
       : null;
 
   return (
-    <EditorDialog title={title} busy={busy} error={error} close={close} submit={submit}
-      details={editor.kind === "card" && editor.card ? <CardDetails
-        boardId={board.id} cardId={editor.card.id} api={api} version={commentVersion} /> : undefined}
-      comments={editor.kind === "card" && editor.card ? <CardComments
-        key={editor.card.id} path={`${prefix}/cards/${editor.card.id}/comments`}
-        api={api} version={commentVersion} /> : undefined}>
+    <EditorDialog title={title} busy={busy} error={error} close={close} submit={submit}>
       {editor.kind === "delete" ? <p className="delete-copy">„{editor.title}“ wird dauerhaft gelöscht.
         {editor.resource === "Spalte" && " Alle Karten in dieser Spalte werden ebenfalls gelöscht."}
       </p> : <label>{editor.kind === "board" ? "Boardname" : "Titel"}
@@ -207,6 +201,7 @@ export function BoardView({ board, userId, token, route, api, onRename, onDelete
   const [cards, setCards] = useState<Card[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [view, setView] = useState<"board" | "members">("board");
+  const [viewedCardId, setViewedCardId] = useState<number | null>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [loading, setLoading] = useState(true);
   const [ready, setReady] = useState(false);
@@ -217,6 +212,7 @@ export function BoardView({ board, userId, token, route, api, onRename, onDelete
   const [error, setError] = useState("");
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const prefix = `/boards/${board.id}`;
+  const viewedCard = cards.find((card) => card.id === viewedCardId);
   const isOwner = members.some((member) => member.user_id === userId && member.role === "owner");
 
   const refresh = useCallback(async (signal?: AbortSignal) => {
@@ -276,6 +272,7 @@ export function BoardView({ board, userId, token, route, api, onRename, onDelete
       else {
         try {
           await refresh();
+          if (method === "DELETE" && path === `${prefix}/cards/${viewedCardId}`) setViewedCardId(null);
         } catch (failure) {
           setReady(false);
           setError(errorMessage(failure));
@@ -321,8 +318,7 @@ export function BoardView({ board, userId, token, route, api, onRename, onDelete
   if (route) {
     const parent = cards.find((card) => card.id === route.cardId);
     function backToCard() {
-      if (parent) open({ kind: "card", columnId: parent.column_id, card: parent });
-      else open(null);
+      setViewedCardId(parent?.id ?? null);
       window.location.hash = "";
     }
 
@@ -377,12 +373,16 @@ export function BoardView({ board, userId, token, route, api, onRename, onDelete
           }}>
           <div className="lanes">
             {columns.map((column) => <Lane key={column.id} column={column}
-              cards={cards.filter((card) => card.column_id === column.id)} busy={busy} open={open} />)}
+              cards={cards.filter((card) => card.column_id === column.id)} busy={busy} open={open} viewCard={setViewedCardId} />)}
           </div>
         </DndContext>}
-      {editor && <EditorForm key={editor.kind} editor={editor} board={board} columns={columns} cards={cards}
-        error={error} busy={busy} close={() => setEditor(null)} open={open} save={save}
-        api={api} commentVersion={commentVersion} />}
+      {editor ? <EditorForm key={editor.kind} editor={editor} board={board} columns={columns} cards={cards}
+        error={error} busy={busy} close={() => setEditor(null)} open={open} save={save} />
+        : viewedCard && <CardDetails key={viewedCard.id} boardId={board.id} card={viewedCard}
+          columnTitle={columns.find((column) => column.id === viewedCard.column_id)?.title}
+          api={api} version={commentVersion} close={() => setViewedCardId(null)}
+          edit={() => open({ kind: "card", columnId: viewedCard.column_id, card: viewedCard })} />}
+
     </section>
   );
 }

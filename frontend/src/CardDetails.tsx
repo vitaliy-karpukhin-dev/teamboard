@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { errorMessage, request } from "./api";
+import { CardComments } from "./CardComments";
 import { subcardLink } from "./SubcardPage";
-import type { Subcard } from "./types";
+import type { Card, Subcard } from "./types";
 
-export function CardDetails({ boardId, cardId, api, version }: {
+function SubcardList({ boardId, cardId, api, version }: {
   boardId: number; cardId: number; api: typeof request; version: number;
 }) {
   const [items, setItems] = useState<Subcard[] | null>(null);
@@ -43,4 +44,38 @@ export function CardDetails({ boardId, cardId, api, version }: {
         </ul>}
     </section>
   );
+}
+
+export function CardDetails({ boardId, card, columnTitle, api, version, close, edit }: {
+  boardId: number; card: Card; columnTitle?: string; api: typeof request; version: number;
+  close: () => void; edit: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    dialog.current?.showModal();
+    heading.current?.focus();
+  }, []);
+
+  return <dialog ref={dialog} className="card-detail-dialog" aria-labelledby="card-detail-title"
+    onCancel={(event) => { event.preventDefault(); close(); }}>
+    <header className="card-detail-header">
+      <div>
+        {columnTitle && <p className="card-detail-column">{columnTitle}</p>}
+        <h2 id="card-detail-title" ref={heading} tabIndex={-1}>{card.title}</h2>
+      </div>
+      <button className="icon-button" aria-label="Karte schließen" onClick={close}>×</button>
+    </header>
+    <div className="card-detail-body">
+      <div className="card-detail-actions">
+        <button className="button" onClick={edit}>Bearbeiten</button>
+      </div>
+      {card.description.trim() && <section className="card-description" aria-labelledby="card-description-title">
+        <h3 id="card-description-title">Beschreibung</h3>
+        <p>{card.description}</p>
+      </section>}
+      <SubcardList boardId={boardId} cardId={card.id} api={api} version={version} />
+      <CardComments path={`/boards/${boardId}/cards/${card.id}/comments`} api={api} version={version} />
+    </div>
+  </dialog>;
 }

@@ -312,7 +312,6 @@ select {
   .lane-slot { flex-basis: min(17rem, 82vw); }
 }
 
-.editor-with-comments { width: min(36rem, calc(100% - 2rem)); }
 .comments { margin-top: 1.4rem; padding-top: 1.15rem; border-top: 1px solid var(--line); }
 .comments h3 { margin: 0 0 .75rem; font-size: 1.05rem; }
 .comment-list { display: grid; gap: .6rem; padding: 0; margin: 0; list-style: none; }
@@ -377,3 +376,33 @@ select {
 .subcard-form { max-width: 41rem; }
 .subcard-checkbox { display: flex; align-items: center; }
 .subcard-checkbox input { width: 1rem; min-height: 0; padding: 0; accent-color: var(--accent); }
+
+.card-detail-dialog {
+  width: min(43rem, calc(100% - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  overflow: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 1.1rem;
+  color: var(--ink);
+  background: white;
+  box-shadow: 0 1rem 4rem #2b19462e;
+}
+.card-detail-dialog::backdrop { background: #23153566; }
+.card-detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .7rem;
+  padding: clamp(1.2rem, 4vw, 2.1rem);
+  border-bottom: 1px solid #e9ddf8;
+  background: linear-gradient(120deg, #f5edff, #fcfaff);
+}
+.card-detail-header h2 { font-size: clamp(1.55rem, 4vw, 2.35rem); letter-spacing: -.045em; overflow-wrap: anywhere; }
+.card-detail-column { color: var(--accent-dark); font-size: .875rem; font-weight: 700; margin-bottom: .45rem; overflow-wrap: anywhere; }
+.card-detail-header .icon-button { font-size: 1.45rem; }
+.card-detail-body { padding: 1.1rem clamp(1.2rem, 4vw, 2.1rem) 1.6rem; }
+.card-detail-actions { display: flex; justify-content: flex-end; margin-bottom: .9rem; }
+.card-description { margin-bottom: 1.45rem; }
+.card-description h3 { margin: 0 0 .55rem; font-size: 1.05rem; }
+.card-description p { white-space: pre-wrap; overflow-wrap: anywhere; color: #403750; line-height: 1.65; }
