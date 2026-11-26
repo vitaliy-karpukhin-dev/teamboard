@@ -17,7 +17,7 @@ body { margin: 0; min-width: 300px; }
 button, input, textarea, select { font: inherit; }
 button { cursor: pointer; color: inherit; }
 button:disabled { cursor: default; opacity: .55; }
-button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+button:focus-visible, a:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
@@ -47,6 +47,13 @@ small { color: var(--muted); font-size: .875rem; }
 .button > span { font-size: 1.15rem; line-height: 1; }
 .text-button { padding: 0; border: 0; background: transparent; color: var(--accent-dark); font-weight: 700; }
 .text-button:hover { text-decoration: underline; }
+
+input:not([type="checkbox"], [type="file"]):focus, textarea:focus, select:focus {
+  border-color: var(--accent);
+  outline: 0;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 label { display: grid; gap: .5rem; min-width: 0; font-size: .875rem; font-weight: 650; }
 input, textarea, select {
@@ -316,7 +323,7 @@ select {
 .comments h3 { margin: 0 0 .75rem; font-size: 1.05rem; }
 .comment-list { display: grid; gap: .6rem; padding: 0; margin: 0; list-style: none; }
 .comment-list li { display: grid; gap: .5rem; padding: .75rem; border-radius: .65rem; background: #f6f2fa; }
-.comment-list p, .comment-form textarea {
+.comment-list p, textarea {
   font-family: Roboto, sans-serif;
   font-size: .875rem;
   line-height: 1.5;
@@ -501,13 +508,8 @@ html:has(.card-detail-dialog[open]) { overflow: hidden; }
 .comment-photo-lightbox .icon-button { justify-self: end; font-size: 1.4rem; }
 .comment-photo-lightbox img { display: block; max-width: 100%; max-height: calc(100dvh - 6rem); object-fit: contain; }
 
-.comment-form textarea:focus {
-  border-color: var(--accent);
-  outline: 0;
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-.comment-upload { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .7rem; }
-.comment-upload-input {
+.photo-upload { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .7rem; }
+.photo-upload-input {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -518,7 +520,7 @@ html:has(.card-detail-dialog[open]) { overflow: hidden; }
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.comment-form .comment-upload-button { gap: .5rem; color: var(--accent-dark); cursor: pointer; }
-.comment-upload-input:focus-visible + .comment-upload-button { box-shadow: inset 0 0 0 2px var(--accent); }
-.comment-upload-input:disabled + .comment-upload-button { opacity: .55; cursor: default; }
-.comment-upload-name { min-width: 0; color: var(--muted); font-size: .875rem; overflow-wrap: anywhere; }
+.photo-upload-button { gap: .5rem; color: var(--accent-dark); cursor: pointer; }
+.photo-upload-input:focus-visible + .photo-upload-button { box-shadow: inset 0 0 0 2px var(--accent); }
+.photo-upload-input:disabled + .photo-upload-button { opacity: .55; cursor: default; }
+.photo-upload-name { min-width: 0; color: var(--muted); font-size: .875rem; overflow-wrap: anywhere; }

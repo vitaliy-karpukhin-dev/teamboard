@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { errorMessage, request } from "./api";
 import { Photo } from "./CardComments";
+import { PhotoUpload } from "./PhotoUpload";
 import type { Card, Subcard } from "./types";
 
 export type SubcardRoute = { boardId: number; cardId: number; subcardId: number | "new" };
@@ -14,8 +15,6 @@ export function readSubcardRoute(): SubcardRoute | null {
 export function subcardLink(boardId: number, cardId: number, subcardId: number | "new") {
   return `#/boards/${boardId}/cards/${cardId}/subcards/${subcardId}`;
 }
-
-const acceptedPhotos = ["image/jpeg", "image/png", "image/webp"];
 
 function SubcardForm({ item, path, api, onSaved, cancel }: {
   item: Subcard | null; path: string; api: typeof request;
@@ -63,20 +62,12 @@ function SubcardForm({ item, path, api, onSaved, cancel }: {
   return <form className="stack subcard-form" onSubmit={submit}>
     <label>Titel<input name="title" defaultValue={item?.title} required maxLength={200} autoFocus /></label>
     <label>Beschreibung<textarea name="description" rows={6} maxLength={5000} defaultValue={item?.description} /></label>
-    <label>{item?.has_photo ? "Foto ersetzen" : "Foto hinzufügen"}
-      <input ref={input} type="file" accept={acceptedPhotos.join(",")} onChange={(event) => {
-        const next = event.target.files?.[0] ?? null;
-        if (next && (!acceptedPhotos.includes(next.type) || next.size > 5 * 1024 * 1024)) {
-          event.target.value = "";
-          setFile(null);
-          setError("Wähle ein Foto im Format JPG, PNG oder WebP mit höchstens 5 MB.");
-          return;
-        }
+    <PhotoUpload inputRef={input} file={file} disabled={busy}
+      label={item?.has_photo ? "Foto ersetzen" : "Foto hinzufügen"} onChange={(next, message) => {
         if (next) setRemovePhoto(false);
         setFile(next);
-        setError("");
+        setError(message);
       }} />
-    </label>
     {preview && <div className="comment-preview">
       <img className="comment-photo" src={preview} alt="Vorschau des Fotos" />
       <button type="button" className="button" onClick={() => { if (input.current) input.current.value = ""; setFile(null); }}>

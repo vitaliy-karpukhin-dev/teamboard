@@ -1,7 +1,6 @@
-import "@fontsource/roboto/latin-400.css";
-import "@fontsource/roboto/cyrillic-400.css";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { errorMessage, request } from "./api";
+import { PhotoUpload } from "./PhotoUpload";
 
 type Comment = {
   id: number;
@@ -11,8 +10,6 @@ type Comment = {
   has_photo: boolean;
 };
 
-const photoTypes = ["image/jpeg", "image/png", "image/webp"];
-const photoLimit = 5 * 1024 * 1024;
 const dateFormat = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short" });
 
 export function Photo({ path, api, alt = "Foto zum Kommentar", className = "comment-photo", expandable = false }: {
@@ -91,17 +88,6 @@ export function CardComments({ api, path, version }: { api: typeof request; path
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
-  function choose(next: File | null) {
-    setFormError("");
-    if (next && (!photoTypes.includes(next.type) || next.size > photoLimit)) {
-      if (fileInput.current) fileInput.current.value = "";
-      setFile(null);
-      setFormError("Wähle ein Foto im Format JPG, PNG oder WebP mit höchstens 5 MB.");
-      return;
-    }
-    setFile(next);
-  }
-
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || (!body.trim() && !file)) return;
@@ -145,24 +131,16 @@ export function CardComments({ api, path, version }: { api: typeof request; path
       <form className="stack comment-form" onSubmit={submit}>
         <label>Kommentar<textarea rows={3} value={body} maxLength={2000} disabled={busy}
           onChange={(event) => setBody(event.target.value)} /></label>
-        <div className="comment-upload">
-          <input id="comment-photo-input" className="comment-upload-input" ref={fileInput} type="file"
-            accept={photoTypes.join(",")} disabled={busy}
-            onChange={(event) => choose(event.target.files?.[0] ?? null)} />
-          <label className="button comment-upload-button" htmlFor="comment-photo-input">
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
-              stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" />
-            </svg>
-            Foto hinzufügen
-          </label>
-          {file && <span className="comment-upload-name" title={file.name}>{file.name}</span>}
-        </div>
+        <PhotoUpload inputRef={fileInput} file={file} disabled={busy} onChange={(next, error) => {
+          setFile(next);
+          setFormError(error);
+        }} />
         {preview && <div className="comment-preview">
           <img className="comment-photo" src={preview} alt="Vorschau des Fotos" />
           <button type="button" className="button" disabled={busy} onClick={() => {
             if (fileInput.current) fileInput.current.value = "";
-            choose(null);
+            setFile(null);
+            setFormError("");
           }}>Foto entfernen</button>
         </div>}
         {formError && <p role="alert" className="error">{formError}</p>}
