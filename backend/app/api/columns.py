@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException, Response
 from sqlalchemy import select
 
 from app.api.dependencies import BoardAccess, BoardWriteAccess, Db
+from app.events import commit_board_change
 from app.models import Column
 from app.schemas import ColumnInput, ColumnResponse, ResourceId
 
@@ -31,7 +32,7 @@ def create_column(data: ColumnInput, board: BoardWriteAccess, db: Db) -> ColumnR
     db.add(column)
     db.flush()
     result = ColumnResponse.model_validate(column)
-    db.commit()
+    commit_board_change(db, board.id)
     return result
 
 
@@ -57,7 +58,7 @@ def update_column(
     for position, item in enumerate(columns):
         item.position = position
     result = ColumnResponse.model_validate(column)
-    db.commit()
+    commit_board_change(db, board.id)
     return result
 
 
@@ -69,5 +70,5 @@ def delete_column(column_id: ResourceId, board: BoardWriteAccess, db: Db) -> Res
     for position, item in enumerate(columns):
         item.position = position
     db.delete(column)
-    db.commit()
+    commit_board_change(db, board.id)
     return Response(status_code=204)

@@ -3,6 +3,7 @@ from sqlalchemy import select
 
 from app.api.columns import find_column
 from app.api.dependencies import BoardAccess, BoardWriteAccess, Db
+from app.events import commit_board_change
 from app.models import Card, Column
 from app.schemas import CardInput, CardResponse, ResourceId
 
@@ -35,7 +36,7 @@ def create_card(data: CardInput, board: BoardWriteAccess, db: Db) -> CardRespons
     db.add(card)
     db.flush()
     result = CardResponse.model_validate(card)
-    db.commit()
+    commit_board_change(db, board.id)
     return result
 
 
@@ -74,7 +75,7 @@ def update_card(
     card.title = data.title
     card.description = data.description
     result = CardResponse.model_validate(card)
-    db.commit()
+    commit_board_change(db, board.id)
     return result
 
 
@@ -86,5 +87,5 @@ def delete_card(card_id: ResourceId, board: BoardWriteAccess, db: Db) -> Respons
     for position, item in enumerate(cards):
         item.position = position
     db.delete(card)
-    db.commit()
+    commit_board_change(db, board.id)
     return Response(status_code=204)

@@ -2,6 +2,7 @@ from fastapi import APIRouter, Response
 from sqlalchemy import select
 
 from app.api.dependencies import BoardAccess, CurrentUser, Db, OwnerAccess
+from app.events import commit_board_change
 from app.models import Board, BoardMember, Role
 from app.schemas import BoardInput, BoardResponse
 
@@ -36,12 +37,12 @@ def get_board(board: BoardAccess) -> BoardResponse:
 def update_board(data: BoardInput, board: OwnerAccess, db: Db) -> BoardResponse:
     board.title = data.title
     result = BoardResponse.model_validate(board)
-    db.commit()
+    commit_board_change(db, board.id)
     return result
 
 
 @router.delete("/{board_id}", status_code=204)
 def delete_board(board: OwnerAccess, db: Db) -> Response:
     db.delete(board)
-    db.commit()
+    commit_board_change(db, board.id)
     return Response(status_code=204)

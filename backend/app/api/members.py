@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException, Response
 from sqlalchemy import select
 
 from app.api.dependencies import BoardAccess, Db, OwnerAccess
+from app.events import commit_board_change
 from app.models import BoardMember, Role, User
 from app.schemas import MemberInput, MemberResponse, ResourceId
 
@@ -28,7 +29,7 @@ def add_member(data: MemberInput, board: OwnerAccess, db: Db) -> MemberResponse:
         raise HTTPException(409, "User is already a board member")
     db.add(BoardMember(board_id=board.id, user_id=user.id, role=Role.MEMBER))
     result = MemberResponse(user_id=user.id, email=user.email, role=Role.MEMBER)
-    db.commit()
+    commit_board_change(db, board.id)
     return result
 
 
@@ -40,5 +41,5 @@ def remove_member(user_id: ResourceId, board: OwnerAccess, db: Db) -> Response:
     if member.role == Role.OWNER:
         raise HTTPException(403, "The board owner cannot be removed")
     db.delete(member)
-    db.commit()
+    commit_board_change(db, board.id)
     return Response(status_code=204)
