@@ -496,3 +496,25 @@ html:has(.card-detail-dialog[open]) { overflow: hidden; }
 .comment-photo-lightbox::backdrop { background: #231535b3; }
 .comment-photo-lightbox .icon-button { justify-self: end; font-size: 1.4rem; }
 .comment-photo-lightbox img { display: block; max-width: 100%; max-height: calc(100dvh - 6rem); object-fit: contain; }
+
+.comment-form textarea:focus {
+  border-color: var(--accent);
+  outline: 0;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.comment-upload { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .7rem; }
+.comment-upload-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.comment-form .comment-upload-button { gap: .5rem; color: var(--accent-dark); cursor: pointer; }
+.comment-upload-input:focus-visible + .comment-upload-button { box-shadow: inset 0 0 0 2px var(--accent); }
+.comment-upload-input:disabled + .comment-upload-button { opacity: .55; cursor: default; }
+.comment-upload-name { min-width: 0; color: var(--muted); font-size: .875rem; overflow-wrap: anywhere; }

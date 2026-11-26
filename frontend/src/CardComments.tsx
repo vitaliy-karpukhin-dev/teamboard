@@ -143,8 +143,19 @@ export function CardComments({ api, path, version }: { api: typeof request; path
       <form className="stack comment-form" onSubmit={submit}>
         <label>Kommentar<textarea rows={3} value={body} maxLength={2000} disabled={busy}
           onChange={(event) => setBody(event.target.value)} /></label>
-        <label>Foto hinzufügen<input ref={fileInput} type="file" accept={photoTypes.join(",")} disabled={busy}
-          onChange={(event) => choose(event.target.files?.[0] ?? null)} /></label>
+        <div className="comment-upload">
+          <input id="comment-photo-input" className="comment-upload-input" ref={fileInput} type="file"
+            accept={photoTypes.join(",")} disabled={busy}
+            onChange={(event) => choose(event.target.files?.[0] ?? null)} />
+          <label className="button comment-upload-button" htmlFor="comment-photo-input">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" />
+            </svg>
+            Foto hinzufügen
+          </label>
+          {file && <span className="comment-upload-name" title={file.name}>{file.name}</span>}
+        </div>
         {preview && <div className="comment-preview">
           <img className="comment-photo" src={preview} alt="Vorschau des Fotos" />
           <button type="button" className="button" disabled={busy} onClick={() => {
