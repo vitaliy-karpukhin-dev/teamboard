@@ -37,6 +37,22 @@ end append the item. To move a card, send its new `column_id` and `position`
 with its `title` and `description` in the `PUT` request. The destination
 column must belong to the same board.
 
+## Live updates and comments
+
+Open the same board with two member accounts to see changes to columns, cards
+and open comment threads as they happen. The frontend subscribes to
+`/boards/{board_id}/events` through its proxy, sends the JWT as the first
+WebSocket message and refreshes via REST when it receives `sync`. Compose
+configures Redis through `REDIS_URL`.
+
+Open an existing card to add a comment or attach one JPG, PNG or WebP photo
+up to 5 MB. Photos are stored with comments in PostgreSQL and are available
+only to current members of the board. The comments API uses
+`GET /boards/{board_id}/cards/{card_id}/comments` to list comments and
+`POST` on the same path to add a comment with multipart fields `body`
+and/or `photo`. Fetch a photo with `GET .../comments/{comment_id}/photo`
+using the same Bearer token as for the board.
+
 ## Tests
 
 From the repository root with Python 3.11 or later:
