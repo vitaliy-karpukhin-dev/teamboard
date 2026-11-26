@@ -66,3 +66,4 @@ class CardResponse(CardInput):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    subcard_count: int

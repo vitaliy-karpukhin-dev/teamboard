@@ -1,8 +1,8 @@
 from datetime import UTC, datetime
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, LargeBinary, String, Text
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, LargeBinary, String, Text, func, select
+from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_column
 
 
 class Base(DeclarativeBase):
@@ -54,6 +54,18 @@ class Column(Base):
     position: Mapped[int]
 
 
+class Subcard(Base):
+    __tablename__ = "subcards"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    card_id: Mapped[int] = mapped_column(ForeignKey("cards.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text)
+    photo_type: Mapped[str | None] = mapped_column(String(32))
+    photo_data: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    photo_version: Mapped[int] = mapped_column(default=0)
+
+
 class Card(Base):
     __tablename__ = "cards"
     __table_args__ = (CheckConstraint("position >= 0", name="card_position_nonnegative"),)
@@ -63,6 +75,9 @@ class Card(Base):
     title: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(Text)
     position: Mapped[int]
+    subcard_count: Mapped[int] = column_property(
+        select(func.count(Subcard.id)).where(Subcard.card_id == id).correlate_except(Subcard).scalar_subquery()
+    )
 
 
 class Comment(Base):

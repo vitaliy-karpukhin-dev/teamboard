@@ -101,7 +101,7 @@ def test_member_can_manage_columns_and_move_cards(client, board_access):
     moved = client.put(card_path, headers=member, json={**payload, "column_id": target_id, "title": "Neu"})
     assert moved.status_code == 200
     assert client.get(card_path, headers=member).json() == {
-        **payload, "id": card_id, "column_id": target_id, "title": "Neu"
+        **payload, "id": card_id, "column_id": target_id, "title": "Neu", "subcard_count": 0
     }
     assert [(item["column_id"], item["position"]) for item in client.get(cards, headers=member).json()] == [
         (target_id, 0), (target_id, 1), (source_id, 0)

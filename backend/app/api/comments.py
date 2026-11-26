@@ -1,25 +1,20 @@
-from collections.abc import AsyncIterator
 from datetime import UTC, datetime
-from io import BytesIO
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from PIL import Image
 from pydantic import BaseModel, field_validator
 from sqlalchemy import select
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
-from starlette.formparsers import MultiPartException, MultiPartParser
 
 from app.api.cards import find_card
 from app.api.dependencies import BoardAccess, CurrentUser, Db, writable_board
 from app.events import commit_board_change
+from app.photos import photo_bytes, photo_form, photo_response, validate_photo
 from app.models import Comment, CommentPhoto, User
 from app.schemas import ResourceId
 
 router = APIRouter(prefix="/boards/{board_id}/cards/{card_id}/comments", tags=["comments"])
-MAX_PHOTO_BYTES = 5 * 1024 * 1024
 MAX_BODY_CHARS = 2000
-PHOTO_TYPES = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
 
 
 class CommentResponse(BaseModel):
@@ -33,31 +28,6 @@ class CommentResponse(BaseModel):
     @classmethod
     def normalize_timestamp(cls, value: datetime) -> datetime:
         return value.astimezone(UTC) if value.tzinfo else value.replace(tzinfo=UTC)
-
-
-class CommentUploadTooLarge(MultiPartException):
-    pass
-
-
-async def bounded_upload(request: Request) -> AsyncIterator[bytes]:
-    remaining = MAX_PHOTO_BYTES + 32 * 1024
-    async for chunk in request.stream():
-        remaining -= len(chunk)
-        if remaining < 0:
-            raise CommentUploadTooLarge("Photo is too large")
-        yield chunk
-
-
-def validate_photo(data: bytes) -> str:
-    try:
-        with Image.open(BytesIO(data), formats=list(PHOTO_TYPES)) as image:
-            if image.width * image.height > 25_000_000:
-                raise HTTPException(422, "Photo dimensions are too large")
-            content_type = PHOTO_TYPES[image.format]
-            image.load()
-    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
-        raise HTTPException(415, "Unsupported or invalid photo") from None
-    return content_type
 
 
 @router.get("")
@@ -102,17 +72,7 @@ def save_comment(
 async def create_comment(
     card_id: ResourceId, request: Request, board: BoardAccess, user: CurrentUser, db: Db,
 ) -> CommentResponse:
-    if request.headers.get("content-type", "").split(";", 1)[0].lower() != "multipart/form-data":
-        raise HTTPException(415, "Expected multipart form data")
-    try:
-        form = await MultiPartParser(
-            request.headers, bounded_upload(request), max_files=1, max_fields=1,
-        ).parse()
-    except CommentUploadTooLarge:
-        raise HTTPException(413, "Photo is too large") from None
-    except MultiPartException:
-        raise HTTPException(422, "Invalid comment upload") from None
-    try:
+    async with photo_form(request, max_fields=1) as form:
         body = form.get("body", "")
         file = form.get("photo")
         if not isinstance(body, str) or "\x00" in body or (file is not None and not isinstance(file, UploadFile)):
@@ -120,12 +80,8 @@ async def create_comment(
         body = body.strip()
         if len(body) > MAX_BODY_CHARS or (not body and file is None):
             raise HTTPException(422, "Invalid comment text")
-        photo = await file.read(MAX_PHOTO_BYTES + 1) if file is not None else None
-        if photo is not None and len(photo) > MAX_PHOTO_BYTES:
-            raise HTTPException(413, "Photo is too large")
+        photo = await photo_bytes(file)
         return await run_in_threadpool(save_comment, board.id, card_id, user, db, body, photo)
-    finally:
-        await form.close()
 
 
 @router.get("/{comment_id}/photo")
@@ -139,8 +95,4 @@ def get_photo(
     )
     if photo is None:
         raise HTTPException(404, "Photo not found")
-    return Response(
-        photo.data,
-        media_type=photo.content_type,
-        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
-    )
+    return photo_response(photo.data, photo.content_type)
