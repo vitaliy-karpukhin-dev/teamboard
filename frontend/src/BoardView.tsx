@@ -4,6 +4,8 @@ import {
 } from "@dnd-kit/core";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { ApiError, errorMessage, request } from "./api";
+import { CardDetails } from "./CardDetails";
+import { SubcardPage, type SubcardRoute } from "./SubcardPage";
 import { CardComments } from "./CardComments";
 import { BoardMembers } from "./BoardMembers";
 import { useBoardEvents } from "./useBoardEvents";
@@ -18,6 +20,7 @@ type Props = {
   board: Board;
   userId: number;
   token: string;
+  route: SubcardRoute | null;
   api: typeof request;
   onRename: (board: Board) => void;
   onDelete: (id: number) => void;
@@ -48,12 +51,15 @@ function BoardCard({ card, busy, edit }: { card: Card; busy: boolean; edit: () =
     <article ref={drop.setNodeRef} className={drop.isOver ? "card-slot is-over" : "card-slot"}>
       <div ref={drag.setNodeRef} style={draggableStyle(drag.transform)} className={drag.isDragging ? "task is-dragging" : "task"}>
         <div className="task-heading">
-          <button className="task-title" disabled={busy} onClick={edit}>{card.title}</button>
+          <button className="task-title" disabled={busy} onClick={edit} title={card.title}>{card.title}</button>
           <button type="button" className="drag-handle" ref={drag.setActivatorNodeRef}
             {...drag.attributes} {...drag.listeners} tabIndex={-1} aria-label={`Karte ${card.title} ziehen`}
             disabled={busy}>⠿</button>
         </div>
-        {card.description && <p>{card.description}</p>}
+        {card.description && <p className="task-summary">{card.description}</p>}
+        <div className="task-footer">
+          <span className="task-count"><span aria-hidden="true">▤</span> Unterkarten <strong>{card.subcard_count}</strong></span>
+        </div>
       </div>
     </article>
   );
@@ -89,9 +95,9 @@ function Lane({ column, cards, busy, open }: { column: Column; cards: Card[]; bu
   );
 }
 
-function EditorDialog({ title, error, busy, close, submit, children, comments }: {
+function EditorDialog({ title, error, busy, close, submit, children, details, comments }: {
   title: string; error: string; busy: boolean; close: () => void;
-  submit: (event: FormEvent<HTMLFormElement>) => void; children: ReactNode; comments?: ReactNode;
+  submit: (event: FormEvent<HTMLFormElement>) => void; children: ReactNode; details?: ReactNode; comments?: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { dialog.current?.showModal(); }, []);
@@ -99,6 +105,7 @@ function EditorDialog({ title, error, busy, close, submit, children, comments }:
     <dialog ref={dialog} className={comments ? "editor editor-with-comments" : "editor"} aria-labelledby="editor-title"
       onCancel={(event) => { event.preventDefault(); if (!busy) close(); }}>
       <h2 id="editor-title">{title}</h2>
+      {details}
       <form className="stack" onSubmit={submit}>
         {error && <p className="error" role="alert">{error}</p>}
         {children}
@@ -153,6 +160,8 @@ function EditorForm({ editor, board, columns, cards, error, busy, close, open, s
 
   return (
     <EditorDialog title={title} busy={busy} error={error} close={close} submit={submit}
+      details={editor.kind === "card" && editor.card ? <CardDetails
+        boardId={board.id} cardId={editor.card.id} api={api} version={commentVersion} /> : undefined}
       comments={editor.kind === "card" && editor.card ? <CardComments
         key={editor.card.id} path={`${prefix}/cards/${editor.card.id}/comments`}
         api={api} version={commentVersion} /> : undefined}>
@@ -193,7 +202,7 @@ function EditorForm({ editor, board, columns, cards, error, busy, close, open, s
   );
 }
 
-export function BoardView({ board, userId, token, api, onRename, onDelete }: Props) {
+export function BoardView({ board, userId, token, route, api, onRename, onDelete }: Props) {
   const [columns, setColumns] = useState<Column[]>([]);
   const [cards, setCards] = useState<Card[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
@@ -307,6 +316,25 @@ export function BoardView({ board, userId, token, api, onRename, onDelete }: Pro
         title: card.title, description: card.description, column_id: columnId, position,
       });
     }
+  }
+
+  if (route) {
+    const parent = cards.find((card) => card.id === route.cardId);
+    function backToCard() {
+      if (parent) open({ kind: "card", columnId: parent.column_id, card: parent });
+      else open(null);
+      window.location.hash = "";
+    }
+
+    if (parent) {
+      return <SubcardPage key={`${route.cardId}/${route.subcardId}`} route={route} card={parent}
+        api={api} version={commentVersion} back={backToCard} changed={synchronize} />;
+    }
+    return <section className="subcard-page">
+      {loading ? <p role="status">Karte wird geladen …</p> :
+        <><p className="error" role="alert">{error || "Diese Karte ist nicht verfügbar."}</p>
+          <button className="button" onClick={backToCard}>Zur Boardübersicht</button></>}
+    </section>;
   }
 
   return (

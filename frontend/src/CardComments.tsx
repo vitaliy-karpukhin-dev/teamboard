@@ -13,7 +13,9 @@ const photoTypes = ["image/jpeg", "image/png", "image/webp"];
 const photoLimit = 5 * 1024 * 1024;
 const dateFormat = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short" });
 
-function Photo({ path, api }: { path: string; api: typeof request }) {
+export function Photo({ path, api, alt = "Foto zum Kommentar", className = "comment-photo" }: {
+  path: string; api: typeof request; alt?: string; className?: string;
+}) {
   const [source, setSource] = useState("");
   const [error, setError] = useState("");
 
@@ -34,7 +36,7 @@ function Photo({ path, api }: { path: string; api: typeof request }) {
   }, [api, path]);
 
   if (error) return <small role="status">{error}</small>;
-  return source ? <img className="comment-photo" src={source} alt="Foto zum Kommentar" /> : null;
+  return source ? <img className={className} src={source} alt={alt} /> : null;
 }
 
 export function CardComments({ api, path, version }: { api: typeof request; path: string; version: number }) {

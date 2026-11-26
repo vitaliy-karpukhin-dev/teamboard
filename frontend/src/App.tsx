@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ApiError, authenticate, errorMessage, readSession, request, saveSession } from "./api";
 import { BoardView } from "./BoardView";
+import { readSubcardRoute } from "./SubcardPage";
 import type { Board, Session } from "./types";
 
 function Brand() {
@@ -69,12 +70,29 @@ function SignIn({ onSignIn }: { onSignIn: (session: Session) => void }) {
 
 function Workspace({ session, signOut }: { session: Session; signOut: () => void }) {
   const [boards, setBoards] = useState<Board[]>([]);
-  const [selected, setSelected] = useState<number | null>(null);
+  const [selected, setSelected] = useState<number | null>(() => readSubcardRoute()?.boardId ?? null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
-  const board = boards.find((item) => item.id === selected) ?? boards[0];
+  const [route, setRoute] = useState(readSubcardRoute);
+  const board = boards.find((item) => item.id === route?.boardId)
+    ?? boards.find((item) => item.id === selected) ?? boards[0];
+
+  useEffect(() => {
+    function onNavigate() {
+      const next = readSubcardRoute();
+      if (next) setSelected(next.boardId);
+      setRoute(next);
+    }
+    window.addEventListener("hashchange", onNavigate);
+    return () => window.removeEventListener("hashchange", onNavigate);
+  }, []);
+
+  function selectBoard(id: number) {
+    if (route) window.location.hash = "";
+    setSelected(id);
+  }
 
   const api = useCallback(async <T,>(path: string, options: Parameters<typeof request>[1] = {}) => {
     try {
@@ -114,7 +132,7 @@ function Workspace({ session, signOut }: { session: Session; signOut: () => void
     try {
       const created = await api<Board>("/boards", { method: "POST", body: { title } });
       setBoards((items) => [...items, created]);
-      setSelected(created.id);
+      selectBoard(created.id);
       setCreating(false);
     } catch (failure) {
       setError(errorMessage(failure));
@@ -152,13 +170,14 @@ function Workspace({ session, signOut }: { session: Session; signOut: () => void
           {boards.map((item) => <button key={item.id}
             className={item.id === board?.id ? "nav-board active" : "nav-board"}
             aria-current={item.id === board?.id ? "page" : undefined}
-            onClick={() => setSelected(item.id)}>
+            onClick={() => selectBoard(item.id)}>
             <span className="board-glyph" aria-hidden="true">▥</span>{item.title}
           </button>)}
         </nav>
       </aside>
       <main className="workspace-main">
         {board ? <BoardView key={board.id} board={board} userId={session.userId} token={session.token} api={api}
+          route={route?.boardId === board.id ? route : null}
           onRename={(updated) => setBoards((items) => items.map((item) => item.id === updated.id ? updated : item))}
           onDelete={removeBoard}
         /> : <section className="empty-workspace">

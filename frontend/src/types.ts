@@ -6,6 +6,15 @@ export type Card = {
   column_id: number;
   title: string;
   description: string;
+  subcard_count: number;
   position: number;
 };
 export type Member = { user_id: number; email: string; role: "owner" | "member" };
+
+export type Subcard = {
+  id: number;
+  title: string;
+  description: string;
+  has_photo: boolean;
+  photo_version: number;
+};
