@@ -12,7 +12,7 @@ type Comment = {
 
 const dateFormat = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short" });
 
-export function Photo({ path, api, alt = "Foto zum Kommentar", className = "comment-photo", expandable = false }: {
+export function Photo({ path, api, alt = "Foto zum Kommentar", className, expandable = false }: {
   path: string; api: typeof request; alt?: string; className?: string; expandable?: boolean;
 }) {
   const lightbox = useRef<HTMLDialogElement>(null);
@@ -37,14 +37,14 @@ export function Photo({ path, api, alt = "Foto zum Kommentar", className = "comm
 
   if (error) return <small role="status">{error}</small>;
   if (!source) return null;
-  if (!expandable) return <img className={className} src={source} alt={alt} />;
+  if (!expandable) return <img className={className ?? "comment-photo"} src={source} alt={alt} />;
 
   return <>
     <button type="button" className="comment-photo-button" aria-label="Foto vergrößern"
       onClick={() => lightbox.current?.showModal()}>
-      <img src={source} alt={alt} />
+      <img className={className} src={source} alt={alt} />
     </button>
-    <dialog ref={lightbox} className="comment-photo-lightbox" aria-label="Foto zum Kommentar"
+    <dialog ref={lightbox} className="comment-photo-lightbox" aria-label={alt}
       onCancel={(event) => {
         event.stopPropagation();
       }}>

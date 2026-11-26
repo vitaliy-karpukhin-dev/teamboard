@@ -100,6 +100,8 @@ export function SubcardPage({ route, card, api, version, back, changed }: {
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
 
+  useEffect(() => { window.scrollTo({ top: 0 }); }, []);
+
   useEffect(() => {
     if (creating) return;
     const controller = new AbortController();
@@ -128,14 +130,19 @@ export function SubcardPage({ route, card, api, version, back, changed }: {
   }
 
   return <section className="subcard-page">
-    <nav aria-label="Übergeordnete Karte"><button className="button" onClick={back}>Zur Karte: {card.title}</button></nav>
     <article className="subcard-sheet">
       <header className="subcard-page-header">
-        <h1>{creating ? "Unterkarte hinzufügen" : item?.title ?? "Unterkarte"}</h1>
-        {item && !editing && !removing && <div className="subcard-actions">
-          <button className="button" onClick={() => setEditing(true)}>Bearbeiten</button>
-          <button className="button danger" onClick={() => setRemoving(true)}>Löschen</button>
-        </div>}
+        <div className="subcard-heading">
+          <button className="text-button subcard-parent" onClick={back}>Zur Karte: {card.title}</button>
+          <h1>{creating ? "Unterkarte hinzufügen" : item?.title ?? "Unterkarte"}</h1>
+        </div>
+        <div className="subcard-actions">
+          {item && !editing && !removing && <>
+            <button className="button" onClick={() => setEditing(true)}>Bearbeiten</button>
+            <button className="button danger" onClick={() => setRemoving(true)}>Löschen</button>
+          </>}
+          <button className="icon-button subcard-close" aria-label="Unterkarte schließen" onClick={back}>×</button>
+        </div>
       </header>
       {error && <p className="error" role="alert">{error}</p>}
       {removing ? <div className="stack subcard-content">
@@ -150,11 +157,15 @@ export function SubcardPage({ route, card, api, version, back, changed }: {
           if (creating) window.location.replace(subcardLink(route.boardId, route.cardId, result.id));
           else { setItem(result); setEditing(false); }
         }} />
-        : item ? <>
-          {item.has_photo && <Photo key={item.photo_version} path={`${path}/photo`} api={api}
-            alt={`Foto zu ${item.title}`} className="subcard-hero" />}
-          {item.description && <p className="subcard-content">{item.description}</p>}
-        </> : error ? <button className="button" onClick={() => setRetry((value) => value + 1)}>Erneut laden</button>
+        : item ? <div className={item.has_photo && item.description ? "subcard-layout has-photo" : "subcard-layout"}>
+          {item.description && <section className="subcard-content" aria-label="Beschreibung">
+            <p>{item.description}</p>
+          </section>}
+          {item.has_photo && <div className="subcard-media">
+            <Photo key={item.photo_version} path={`${path}/photo`} api={api}
+              alt={`Foto zu ${item.title}`} className="subcard-hero" expandable />
+          </div>}
+        </div> : error ? <button className="button" onClick={() => setRetry((value) => value + 1)}>Erneut laden</button>
           : <p role="status">Unterkarte wird geladen …</p>}
     </article>
   </section>;
