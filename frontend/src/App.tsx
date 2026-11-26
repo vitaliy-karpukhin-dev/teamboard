@@ -123,10 +123,10 @@ function Workspace({ session, signOut }: { session: Session; signOut: () => void
     }
   }
 
-  function removeBoard(id: number) {
+  const removeBoard = useCallback((id: number) => {
     setBoards((items) => items.filter((item) => item.id !== id));
     setSelected((current) => current === id ? null : current);
-  }
+  }, []);
 
   return (
     <div className="workspace">
@@ -158,9 +158,9 @@ function Workspace({ session, signOut }: { session: Session; signOut: () => void
         </nav>
       </aside>
       <main className="workspace-main">
-        {board ? <BoardView key={board.id} board={board} userId={session.userId} api={api}
+        {board ? <BoardView key={board.id} board={board} userId={session.userId} token={session.token} api={api}
           onRename={(updated) => setBoards((items) => items.map((item) => item.id === updated.id ? updated : item))}
-          onDelete={() => removeBoard(board.id)}
+          onDelete={removeBoard}
         /> : <section className="empty-workspace">
           {loading ? <p role="status">Boards werden geladen …</p> :
             error && !boards.length && !creating ? <button className="button" onClick={() => void loadBoards()}>Erneut laden</button> :

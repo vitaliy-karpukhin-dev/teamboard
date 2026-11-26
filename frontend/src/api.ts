@@ -8,18 +8,19 @@ export class ApiError extends Error {
 
 export async function request<T>(
   path: string,
-  options: { token?: string; method?: string; body?: object; signal?: AbortSignal } = {},
+  options: { token?: string; method?: string; body?: object; signal?: AbortSignal; responseType?: "blob" } = {},
 ): Promise<T> {
-  const { token, method, body, signal } = options;
+  const { token, method, body, signal, responseType } = options;
   const headers = new Headers();
   if (token) headers.set("Authorization", `Bearer ${token}`);
-  if (body) headers.set("Content-Type", "application/json");
+  const form = body instanceof FormData;
+  if (body && !form) headers.set("Content-Type", "application/json");
 
   const response = await fetch(`/api${path}`, {
     method,
     headers,
     signal,
-    body: body && JSON.stringify(body),
+    body: form ? body : body && JSON.stringify(body),
   });
   if (!response.ok) {
     const error = await response.json().catch(() => null);
@@ -32,11 +33,15 @@ export async function request<T>(
     const fallback: Record<number, string> = {
       403: "Du hast keine Berechtigung für diese Aktion.",
       404: "Der Eintrag ist nicht verfügbar.",
+      413: "Das Foto darf höchstens 5 MB groß sein.",
+      415: "Bitte wähle ein gültiges Foto im Format JPG, PNG oder WebP.",
       422: "Bitte überprüfe deine Eingaben.",
     };
     throw new ApiError(response.status, messages[error?.detail] ?? fallback[response.status] ?? "Die Anfrage ist fehlgeschlagen.");
   }
-  return response.status === 204 ? (undefined as T) : response.json();
+  if (response.status === 204) return undefined as T;
+  if (responseType === "blob") return (await response.blob()) as T;
+  return response.json();
 }
 
 export function errorMessage(error: unknown) {

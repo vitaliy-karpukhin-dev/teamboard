@@ -311,3 +311,16 @@ select {
   .board-header { padding-top: 1.1rem; }
   .lane-slot { flex-basis: min(17rem, 82vw); }
 }
+
+.editor-with-comments { width: min(36rem, calc(100% - 2rem)); }
+.comments { margin-top: 1.4rem; padding-top: 1.15rem; border-top: 1px solid var(--line); }
+.comments h3 { margin: 0 0 .75rem; font-size: 1.05rem; }
+.comment-list { display: grid; gap: .6rem; padding: 0; margin: 0; list-style: none; }
+.comment-list li { display: grid; gap: .5rem; padding: .75rem; border-radius: .65rem; background: #f6f2fa; }
+.comment-list p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+.comment-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem .65rem; font-size: .875rem; overflow-wrap: anywhere; }
+.comment-meta time { color: var(--muted); }
+.comment-photo { display: block; max-width: 100%; max-height: 18rem; object-fit: contain; border-radius: .5rem; }
+.comment-form { margin-top: 1rem; }
+.comment-form > button { justify-self: end; }
+.comment-preview { display: grid; gap: .5rem; justify-items: start; }

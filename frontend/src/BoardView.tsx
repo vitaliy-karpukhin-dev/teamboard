@@ -3,8 +3,10 @@ import {
   useSensor, useSensors, type CollisionDetection, type DragEndEvent,
 } from "@dnd-kit/core";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
-import { errorMessage, request } from "./api";
+import { ApiError, errorMessage, request } from "./api";
+import { CardComments } from "./CardComments";
 import { BoardMembers } from "./BoardMembers";
+import { useBoardEvents } from "./useBoardEvents";
 import type { Board, Card, Column, Member } from "./types";
 
 type Editor =
@@ -15,9 +17,10 @@ type Editor =
 type Props = {
   board: Board;
   userId: number;
+  token: string;
   api: typeof request;
   onRename: (board: Board) => void;
-  onDelete: () => void;
+  onDelete: (id: number) => void;
 };
 type DragData = { kind: "column"; column: Column } | { kind: "card"; card: Card };
 
@@ -86,27 +89,29 @@ function Lane({ column, cards, busy, open }: { column: Column; cards: Card[]; bu
   );
 }
 
-function EditorDialog({ title, error, busy, close, submit, children }: {
+function EditorDialog({ title, error, busy, close, submit, children, comments }: {
   title: string; error: string; busy: boolean; close: () => void;
-  submit: (event: FormEvent<HTMLFormElement>) => void; children: ReactNode;
+  submit: (event: FormEvent<HTMLFormElement>) => void; children: ReactNode; comments?: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => { dialog.current?.showModal(); }, []);
   return (
-    <dialog ref={dialog} className="editor" aria-labelledby="editor-title"
+    <dialog ref={dialog} className={comments ? "editor editor-with-comments" : "editor"} aria-labelledby="editor-title"
       onCancel={(event) => { event.preventDefault(); if (!busy) close(); }}>
       <h2 id="editor-title">{title}</h2>
       <form className="stack" onSubmit={submit}>
         {error && <p className="error" role="alert">{error}</p>}
         {children}
       </form>
+      {comments}
     </dialog>
   );
 }
 
-function EditorForm({ editor, board, columns, cards, error, busy, close, open, save }: {
+function EditorForm({ editor, board, columns, cards, error, busy, close, open, save, api, commentVersion }: {
   editor: Editor; board: Board; columns: Column[]; cards: Card[]; error: string; busy: boolean;
   close: () => void; open: (editor: Editor) => void;
+  api: typeof request; commentVersion: number;
   save: (path: string, method: string, body?: object) => Promise<boolean>;
 }) {
   const [columnId, setColumnId] = useState(editor.kind === "card" ? editor.columnId : null);
@@ -147,7 +152,10 @@ function EditorForm({ editor, board, columns, cards, error, busy, close, open, s
       : null;
 
   return (
-    <EditorDialog title={title} busy={busy} error={error} close={close} submit={submit}>
+    <EditorDialog title={title} busy={busy} error={error} close={close} submit={submit}
+      comments={editor.kind === "card" && editor.card ? <CardComments
+        key={editor.card.id} path={`${prefix}/cards/${editor.card.id}/comments`}
+        api={api} version={commentVersion} /> : undefined}>
       {editor.kind === "delete" ? <p className="delete-copy">„{editor.title}“ wird dauerhaft gelöscht.
         {editor.resource === "Spalte" && " Alle Karten in dieser Spalte werden ebenfalls gelöscht."}
       </p> : <label>{editor.kind === "board" ? "Boardname" : "Titel"}
@@ -185,7 +193,7 @@ function EditorForm({ editor, board, columns, cards, error, busy, close, open, s
   );
 }
 
-export function BoardView({ board, userId, api, onRename, onDelete }: Props) {
+export function BoardView({ board, userId, token, api, onRename, onDelete }: Props) {
   const [columns, setColumns] = useState<Column[]>([]);
   const [cards, setCards] = useState<Card[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
@@ -195,18 +203,21 @@ export function BoardView({ board, userId, api, onRename, onDelete }: Props) {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
+  const refreshVersion = useRef(0);
+  const [commentVersion, syncComments] = useState(0);
   const [error, setError] = useState("");
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const prefix = `/boards/${board.id}`;
   const isOwner = members.some((member) => member.user_id === userId && member.role === "owner");
 
   const refresh = useCallback(async (signal?: AbortSignal) => {
+    const version = ++refreshVersion.current;
     const [nextColumns, nextCards, nextMembers] = await Promise.all([
       api<Column[]>(`${prefix}/columns`, { signal }),
       api<Card[]>(`${prefix}/cards`, { signal }),
       api<Member[]>(`${prefix}/members`, { signal }),
     ]);
-    if (signal?.aborted) return;
+    if (signal?.aborted || version !== refreshVersion.current) return;
     setColumns(nextColumns);
     setCards(nextCards);
     setMembers(nextMembers);
@@ -231,6 +242,14 @@ export function BoardView({ board, userId, api, onRename, onDelete }: Props) {
     return () => controller.abort();
   }, [load]);
 
+  const synchronize = useCallback(() => {
+    void refresh().then(() => syncComments((version) => version + 1)).catch((failure) => {
+      if (failure instanceof ApiError && failure.status === 404) onDelete(board.id);
+    });
+  }, [refresh, onDelete, board.id]);
+
+  useBoardEvents(board.id, token, synchronize);
+
   function open(next: Editor | null) {
     setError("");
     setEditor(next);
@@ -243,7 +262,7 @@ export function BoardView({ board, userId, api, onRename, onDelete }: Props) {
     setError("");
     try {
       const result = await api<Board>(path, { method, body });
-      if (path === prefix && method === "DELETE") onDelete();
+      if (path === prefix && method === "DELETE") onDelete(board.id);
       else if (path === prefix) onRename(result);
       else {
         try {
@@ -334,7 +353,8 @@ export function BoardView({ board, userId, api, onRename, onDelete }: Props) {
           </div>
         </DndContext>}
       {editor && <EditorForm key={editor.kind} editor={editor} board={board} columns={columns} cards={cards}
-        error={error} busy={busy} close={() => setEditor(null)} open={open} save={save} />}
+        error={error} busy={busy} close={() => setEditor(null)} open={open} save={save}
+        api={api} commentVersion={commentVersion} />}
     </section>
   );
 }
