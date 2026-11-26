@@ -1,3 +1,5 @@
+import "@fontsource/roboto/latin-400.css";
+import "@fontsource/roboto/cyrillic-400.css";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { errorMessage, request } from "./api";
 
